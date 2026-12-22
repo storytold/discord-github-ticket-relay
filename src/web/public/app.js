@@ -2088,11 +2088,14 @@
   var dockBox = document.getElementById('alert-dock');
   if (dockBox) (function () {
     var src = dockBox.getAttribute('data-dock-src');
-    var SKEY = 'tr.dock.' + dockBox.getAttribute('data-dock-ws');
+    // Workspace ids are UUIDs: nothing else picks the storage key.
+    var ws = dockBox.getAttribute('data-dock-ws') || '';
+    var SKEY = 'tr.dock.' + (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ws) ? ws : 'none');
     var DKEY = 'tr.dock.dismissed';
     function read(store, key, fallback) { try { var v = store.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; } }
     function write(store, key, value) { try { store.setItem(key, JSON.stringify(value)); } catch (e) { /* storage off: still works for this page */ } }
-    // This tab: the last panel (shown right away on the next page), its alerts and what was minimized.
+    // This tab: the last panel (only compared with the next fetch, never painted: storage can be
+    // written by anything on the origin), its alerts and what was minimized.
     var state = read(sessionStorage, SKEY, null) || { html: '', ids: [], resolved: {}, min: [] };
     var markup = null;
     var lastFetch = 0;
@@ -2179,7 +2182,6 @@
       $('[data-dock-open]', dock).focus();
     }
 
-    if (state.html) show(state.html, false);
     refresh();
     setInterval(refresh, 60000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - lastFetch > 30000) refresh(); });
