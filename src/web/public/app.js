@@ -2094,9 +2094,15 @@
     var DKEY = 'tr.dock.dismissed';
     function read(store, key, fallback) { try { var v = store.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; } }
     function write(store, key, value) { try { store.setItem(key, JSON.stringify(value)); } catch (e) { /* storage off: still works for this page */ } }
-    // This tab: the last panel (only compared with the next fetch, never painted: storage can be
-    // written by anything on the origin), its alerts and what was minimized.
-    var state = read(sessionStorage, SKEY, null) || { html: '', ids: [], resolved: {}, min: [] };
+    // This tab: a fingerprint of the last panel (only compared with the next fetch; the markup
+    // itself is never stored), its alerts and what was minimized.
+    var state = read(sessionStorage, SKEY, null) || { sig: '', ids: [], resolved: {}, min: [] };
+    // FNV-1a over the markup: enough to tell "changed" from "same", and no server text in storage.
+    function sig(html) {
+      var h = 0x811c9dc5;
+      for (var i = 0; i < html.length; i++) { h = Math.imul(h ^ html.charCodeAt(i), 0x01000193); }
+      return html.length + ':' + h.toString(16);
+    }
     var markup = null;
     var lastFetch = 0;
 
@@ -2156,7 +2162,7 @@
       });
       var resolved = {};
       list.forEach(function (a) { if (a.getAttribute('data-resolved')) resolved[idOf(a)] = a.getAttribute('data-resolved'); });
-      state = { html: html, ids: ids, resolved: resolved, min: state.min.filter(function (id) { return ids.indexOf(id) !== -1; }) };
+      state = { sig: sig(html), ids: ids, resolved: resolved, min: state.min.filter(function (id) { return ids.indexOf(id) !== -1; }) };
       write(sessionStorage, SKEY, state);
     }
     function refresh() {
@@ -2169,7 +2175,7 @@
           return res.text();
         })
         .then(function (html) {
-          var changed = html !== state.html;
+          var changed = sig(html) !== state.sig;
           remember(html);
           show(html, changed);
         })
